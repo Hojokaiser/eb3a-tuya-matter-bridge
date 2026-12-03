@@ -2,6 +2,7 @@ import React, { memo, useEffect, useMemo, useState } from 'react';
 import { Text, View, createSelectorQuery, getLogInSpecifiedTime } from '@ray-js/ray';
 import styles from './index.module.less';
 import { C, PLOT, Row, DEF, bucket, daysFor, lineChart, parseChunk, sumTiles } from './historyCore';
+import { InfoTile } from './ui';
 
 // Port of the ESP32 dashboard's History card (bluetti-tuya-bridge/src/dashboard_html.h).
 // Data: DP 127 "history_chunk" = "YYYYMMDD:" + base64 of up to 10 x 16-byte one-minute records, the same
@@ -216,7 +217,7 @@ function HistoryCard({
       <View className={styles.card}>
         {/* metric picker, folded to one line until tapped */}
         <View className={styles.foldHead} onClick={() => setOpen(o => !o)}>
-          <Text className={styles.muted}>Showing</Text>
+          <Text className={styles.foldName}>Showing</Text>
           <Text className={styles.foldTitle}>
             {DEF[metric].title} {open ? '▴' : '▾'}
           </Text>
@@ -252,10 +253,7 @@ function HistoryCard({
         </View>
         <View className={styles.tiles}>
           {tiles.map(([l, v]) => (
-            <View key={l} className={styles.tile}>
-              <Text className={styles.hint}>{l}</Text>
-              <Text className={styles.fw}>{v}</Text>
-            </View>
+            <InfoTile key={l} label={l} values={[v]} />
           ))}
         </View>
         {view.pts.length ? (
@@ -285,7 +283,7 @@ function HistoryCard({
           <Text className={styles.hint} style={{ margin: 0 }}>
             {busy ? 'Updating…' : loadedAt ? `Updated ${loadedAt} · new data every 10 min` : ''}
           </Text>
-          <View className={styles.pill} style={{ flex: 'none', padding: '12rpx 28rpx' }} onClick={() => !busy && setReload(x => x + 1)}>
+          <View className={styles.pill} style={{ flex: 'none', padding: '0 28rpx' }} onClick={() => !busy && setReload(x => x + 1)}>
             <Text>↻ Refresh</Text>
           </View>
         </View>

@@ -1742,14 +1742,15 @@ bool webApplySetting(const String& key, const String& value) {
 }
 
 // ============================================================= Matter ====
-// Google Home (and other Matter apps) see the EB3A as three switches: AC, DC + USB and the light.
+// Google Home (and other Matter apps) see the EB3A as AC and DC + USB switches, the light as a
+// dimmable light (up to 50 % = Low, above = High) and the grid as a contact sensor (closed = grid on).
 // Paired over Wi-Fi only (no Bluetooth pairing), so Bluetooth stays with the EB3A link. The pairing
 // lives in NVS and survives firmware updates.
 static MatterOnOffPlugin matterAc;
 static MatterOnOffPlugin matterDc;
-static MatterOnOffLight matterLight;
+static MatterDimmableLight matterLight;
+static MatterContactSensor matterGrid;
 static bool matterSyncing = false;   // true while we copy the EB3A state into Matter (not a command)
-static uint16_t lastLightOnMode = 1;  // light mode for "on" from Matter: the last one used (LOW=1)
 
 static bool matterCommand(const char* what, uint16_t reg, uint16_t value) {
   if (matterSyncing) return true;
@@ -1762,10 +1763,12 @@ static bool matterCommand(const char* what, uint16_t reg, uint16_t value) {
 static void matterBegin() {
   matterAc.begin(false);
   matterDc.begin(false);
-  matterLight.begin(false);
+  matterLight.begin(false, 254);
+  matterGrid.begin();
   matterAc.onChange([](bool on) { return matterCommand("AC", eb3a::REG_AC_OUTPUT_CTRL, on ? 1 : 0); });
   matterDc.onChange([](bool on) { return matterCommand("DC + USB", eb3a::REG_DC_OUTPUT_CTRL, on ? 1 : 0); });
-  matterLight.onChange([](bool on) { return matterCommand("light", eb3a::REG_LED_MODE, on ? lastLightOnMode : 4); });
+  // brightness 0..255: up to half = Low (1), above = High (2); off = 4 (SOS stays in the app)
+  matterLight.onChange([](bool on, uint8_t level) { return matterCommand("light", eb3a::REG_LED_MODE, !on ? 4 : level <= 127 ? 1 : 2); });
   Matter.setBLECommissioningEnabled(false);
   Matter.setBLEMemoryReleaseEnabled(false);
   Matter.begin();
@@ -1814,9 +1817,10 @@ static void matterSync() {
   matterDc.setOnOff(state.dcOutputOn);
   if (state.validControls && state.ledMode != eb3a::LED_INVALID) {
     bool lit = state.ledMode != 4;
-    if (lit && state.ledMode != 3) lastLightOnMode = state.ledMode;  // remember low/high, not SOS
     matterLight.setOnOff(lit);
+    if (lit) matterLight.setBrightness(state.ledMode == 1 ? 100 : 254);  // Low ~40 %, High / SOS 100 %
   }
+  matterGrid.setContact(eb3a::gridConnected(state));  // closed = grid power on
   matterSyncing = false;
 }
 

@@ -12,7 +12,8 @@ to Tuya and Matter over Wi-Fi. No cloud of ours, no BLUETTI account needed.
 
 - **Smart Life app panel:** battery, power flow (grid, solar, AC, DC), switches for AC and DC/USB, LED,
   charging mode, ECO, history charts, schedules and timers, battery guard, keep awake.
-- **Google Home / Matter:** the AC output as a plug and the LED as a light.
+- **Google Home / Matter:** AC and DC + USB as plugs, the LED as a dimmable light (up to 50 % = Low,
+  above = High) and the grid as a contact sensor (closed = grid power on).
 - **Web page** on the bridge itself (same look as the app), works without internet.
 - **Schedules** run on the bridge: by time, battery level, grid on/off or solar, with "once", every day,
   weekdays, weekend or chosen days.

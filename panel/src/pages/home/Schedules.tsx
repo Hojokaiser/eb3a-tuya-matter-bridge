@@ -5,15 +5,16 @@
 //   when = HHMM | B<NN | B>NN | G0 | G1 | S0 | S1 | T<epoch>, days = bit mask (bit 0 = Monday),
 //   guard = min battery % for switching on (0 = none), last = "<epoch>:ok|low|miss" (set by the bridge)
 import React, { useEffect, useRef, useState } from 'react';
-import { Text, View, createSelectorQuery, showModal } from '@ray-js/ray';
+import { Input, Text, View, createSelectorQuery, showModal } from '@ray-js/ray';
 import { Circle, Icon, Switch } from '@ray-js/smart-ui';
 import * as ic from '../../res/icons';
 import styles from './index.module.less';
+import { BatteryRing, CardHead } from './ui';
 
 const BLUE = '#007aff';
-const RED = '#ff3b30';
+const RED = '#e24b4a'; // same colours as the Home battery ring
 const ORANGE = '#ef9f27';
-const GREEN = '#34c759';
+const GREEN = '#1d9e75';
 const MAX_PER_GROUP = 8;
 const GUARD_DEFAULT = 20; // % - a sensible floor for the EB3A's LiFePO4 battery
 
@@ -220,7 +221,7 @@ export function findClash(list: Entry[], d: Entry, skip: number): string {
 const SOFT = 'rgba(128,128,128,0.12)';
 const TINT = 'rgba(0,122,255,0.12)';
 const MUTED_ICON = 'var(--app-B1-N3, #6e6e73)';
-const WHEN_H = '390rpx'; // the "When" area keeps (at least) one height, so Repeat below doesn't jump
+const WHEN_H = '300rpx'; // the "When" area keeps (at least) one height, so Next below doesn't jump much
 
 function Seg<T extends string | number>({ options, value, onChange }: { options: [T, string][]; value: T; onChange: (v: T) => void }) {
   return (
@@ -236,8 +237,8 @@ function Seg<T extends string | number>({ options, value, onChange }: { options:
 
 // Big output tiles (icon above the name). Once one is picked they fold into a single line;
 // tap the line to change it.
-function Tiles({ value, onChange, startOpen, counts }: { value: Group; onChange: (g: Group) => void; startOpen?: boolean; counts?: Record<string, number> }) {
-  const [open, setOpen] = useState(!!startOpen);
+function Tiles({ value, onChange, startOpen, counts, alwaysOpen }: { value: Group; onChange: (g: Group) => void; startOpen?: boolean; counts?: Record<string, number>; alwaysOpen?: boolean }) {
+  const [open, setOpen] = useState(!!startOpen || !!alwaysOpen);
   const cur = GROUPS.find(g => g.key === value)!;
   if (!open)
     // folded: one row like the other folds (icon + name, arrow); tap to pick another output
@@ -248,7 +249,7 @@ function Tiles({ value, onChange, startOpen, counts }: { value: Group; onChange:
           <Text className={styles.foldName}>{cur.name}</Text>
         </View>
         <View className={styles.foldLeft}>
-          <Text className={styles.foldSum} style={{ color: BLUE }}>Change</Text>
+          <Text className={styles.foldSum}>Change</Text>
           <Text className={styles.chev}>▾</Text>
         </View>
       </View>
@@ -262,25 +263,16 @@ function Tiles({ value, onChange, startOpen, counts }: { value: Group; onChange:
             key={g.key}
             onClick={() => {
               onChange(g.key);
-              setOpen(false);
+              if (!alwaysOpen) setOpen(false);
             }}
-            style={{
-              flex: 1,
-              padding: '24rpx 0 18rpx',
-              borderRadius: '24rpx',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '8rpx',
-              backgroundColor: sel ? TINT : 'transparent',
-              border: `2rpx solid ${sel ? BLUE : 'rgba(128,128,128,0.25)'}`,
-              color: sel ? BLUE : undefined,
-            }}
+            className={cx(styles.segBtn, sel && styles.segSel)}
+            style={{ margin: 0, height: 'auto', padding: '20rpx 0 16rpx', flexDirection: 'column', gap: '8rpx' }}
           >
-            <Icon name={g.icon} size="56rpx" color={sel ? BLUE : MUTED_ICON} />
-            <Text style={{ fontSize: '28rpx' }}>{g.name}</Text>
+            {/* an icon button: the same colours, background and text as every other button, only taller */}
+            <Icon name={g.icon} size="56rpx" color={sel ? '#ffffff' : MUTED_ICON} />
+            <Text>{g.name}</Text>
             {counts ? (
-              <Text className={styles.hint} style={{ fontSize: '22rpx' }}>
+              <Text className={styles.hint}>
                 {counts[g.key] ? `${counts[g.key]} set` : 'none'}
               </Text>
             ) : null}
@@ -342,7 +334,7 @@ const pointY = (e: any) => {
 const dragging = (e: any) => !(e.type === 'mousemove' && !(e.buttons & 1));
 
 // Drum column: swipe up/down (or drag with the mouse) to change, tap the dim numbers above/below.
-function Wheel({ value, max, label, onChange, selected, onSelect }: { value: number; max: number; label: string; onChange: (v: number) => void; selected?: boolean; onSelect?: () => void }) {
+function Wheel({ value, max, label, onChange, selected, onSelect, onTyped, onDone }: { value: number; max: number; label: string; onChange: (v: number) => void; selected?: boolean; onSelect?: () => void; onTyped?: (v: number, digits: number) => void; onDone?: () => void }) {
   const ref = useRef<{ y: number | null; v: number }>({ y: null, v: value });
   const wrap = (v: number) => ((v % (max + 1)) + max + 1) % (max + 1);
   const STEP = 22; // px per number
@@ -367,8 +359,25 @@ function Wheel({ value, max, label, onChange, selected, onSelect }: { value: num
     <View style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', touchAction: 'none', userSelect: 'none', padding: '0 12rpx' } as any}
       onTouchStart={move} onTouchMove={move} onTouchEnd={end}>
       <Text style={small} onClick={() => onChange(wrap(value - 1))}>{two(wrap(value - 1))}</Text>
-      <View onClick={onSelect} style={{ borderRadius: '16rpx', padding: '0 8rpx', backgroundColor: selected ? TINT : 'transparent', borderBottom: `4rpx solid ${selected ? BLUE : 'transparent'}` }}>
-        <Text style={{ fontSize: '84rpx', color: BLUE, lineHeight: '100rpx', fontVariantNumeric: 'tabular-nums' } as any}>{two(value)}</Text>
+      <View onClick={selected ? undefined : onSelect} style={{ borderRadius: '16rpx', padding: '0 8rpx', backgroundColor: selected ? TINT : 'transparent', borderBottom: `4rpx solid ${selected ? BLUE : 'transparent'}` }}>
+        {selected ? (
+          <Input
+            type="number"
+            focus
+            maxlength={2}
+            value=""
+            placeholder={two(value)}
+            style={{ fontSize: '84rpx', color: BLUE, lineHeight: '100rpx', height: '100rpx', width: '110rpx', textAlign: 'center', fontVariantNumeric: 'tabular-nums' } as any}
+            onInput={(e: any) => {
+              const t = String((e && e.detail && e.detail.value) || '').replace(/\D/g, '').slice(0, 2);
+              if (t) onTyped?.(Math.min(max, Number(t)), t.length);
+            }}
+            onBlur={() => onDone?.()}
+            onConfirm={() => onDone?.()}
+          />
+        ) : (
+          <Text style={{ fontSize: '84rpx', color: BLUE, lineHeight: '100rpx', fontVariantNumeric: 'tabular-nums' } as any}>{two(value)}</Text>
+        )}
       </View>
       <Text style={small} onClick={() => onChange(wrap(value + 1))}>{two(wrap(value + 1))}</Text>
       <Text className={styles.hint}>{label}</Text>
@@ -382,32 +391,8 @@ function Wheel({ value, max, label, onChange, selected, onSelect }: { value: num
 // keypadOnTap: the keypad shows only after tapping hours or minutes (tap again to hide), so the
 // schedule editor fits a phone screen; swiping the wheels works either way.
 function TimeEntry(props: { values: number[]; maxes: number[]; labels: string[]; onChange: (v: number[]) => void; keypadOnTap?: boolean }) {
-  const [sel, setSel] = useState(props.keypadOnTap ? -1 : 0);
-  const [buf, setBuf] = useState('');
+  const [sel, setSel] = useState(-1); // the column being typed, -1 = none
   const setCol = (i: number, v: number) => props.onChange(props.values.map((y, k) => (k === i ? v : y)));
-  const select = (i: number) => {
-    setSel(i);
-    setBuf('');
-  };
-  const tap = (i: number) => (props.keypadOnTap && sel === i ? select(-1) : select(i));
-  const showPad = sel >= 0;
-  const press = (k: string) => {
-    const max = props.maxes[sel];
-    if (k === 'del') {
-      setCol(sel, Math.floor(props.values[sel] / 10));
-      setBuf('');
-      return;
-    }
-    const v = Number(buf + k);
-    if (v > max) return; // e.g. 2 then 5 for hours: ignore the 5
-    setCol(sel, v);
-    if (buf.length === 1 || v * 10 > max) {
-      // two digits typed, or no second digit possible: next column
-      setBuf('');
-      if (sel < props.values.length - 1) setSel(sel + 1);
-    } else setBuf(buf + k);
-  };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
   return (
     <View>
       <View style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', marginTop: '12rpx' }}>
@@ -419,25 +404,16 @@ function TimeEntry(props: { values: number[]; maxes: number[]; labels: string[];
               max={props.maxes[i]}
               label={props.labels[i]}
               selected={sel === i}
-              onSelect={() => tap(i)}
-              onChange={x => {
-                if (!props.keypadOnTap) select(i);
+              onSelect={() => setSel(i)}
+              onChange={x => setCol(i, x)}
+              onTyped={(x, digits) => {
                 setCol(i, x);
+                // two digits (or no second digit possible): on to the next column, or done
+                if (digits === 2 || x * 10 > props.maxes[i]) setSel(i < props.values.length - 1 ? i + 1 : -1);
               }}
+              onDone={() => setSel(s0 => (s0 === i ? -1 : s0))}
             />
           </React.Fragment>
-        ))}
-      </View>
-      {props.keypadOnTap && !showPad ? (
-        <Text className={styles.hint} style={{ display: 'block', textAlign: 'center', marginTop: '8rpx' }}>
-          Swipe the numbers, or tap one to type it.
-        </Text>
-      ) : null}
-      <View style={{ display: showPad ? 'grid' : 'none', gridTemplateColumns: 'repeat(3, 1fr)', margin: '4rpx 48rpx 0' } as any}>
-        {keys.map((k, i) => (
-          <View key={i} onClick={() => k && press(k)} style={{ height: '80rpx', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '44rpx' }}>
-            <Text>{k === 'del' ? '⌫' : k}</Text>
-          </View>
         ))}
       </View>
     </View>
@@ -448,7 +424,6 @@ function TimeEntry(props: { values: number[]; maxes: number[]; labels: string[];
 // number up/down for single steps (e.g. 51%). Used for battery triggers and the battery guard.
 function ArcSlider(props: { id: string; value: number; onChange: (v: number) => void; caption: string; min: number; max: number; size?: number }) {
   const { value, onChange, min, max } = props;
-  const SIZE = props.size || 200;
   const box = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   const drag = useRef<{ mode: 'arc' | 'num' | null; y: number; v: number }>({ mode: null, y: 0, v: value });
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
@@ -491,7 +466,6 @@ function ArcSlider(props: { id: string; value: number; onChange: (v: number) => 
     if (v !== value) onChange(v);
   };
   const end = () => (drag.current.mode = null);
-  const ring = value <= 20 ? RED : value < 50 ? ORANGE : GREEN;
   const small = { fontSize: '30rpx', opacity: 0.35, lineHeight: '40rpx' } as any;
   return (
     <View style={{ display: 'flex', justifyContent: 'center', marginTop: '16rpx' }}>
@@ -503,15 +477,14 @@ function ArcSlider(props: { id: string; value: number; onChange: (v: number) => 
         onTouchEnd={end}
         onClick={(e: any) => handle(e, true).then(end)}
       >
-        <Circle percent={value} size={SIZE} trackWidth={16} mode="angle2" round fillColor={ring} trackColor="rgba(128,128,128,0.22)" maskColor="rgba(0,0,0,0)" />
+        <BatteryRing percent={value} />
         <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' } as any}>
           <Text style={small} onClick={() => onChange(clamp(value + 1))}>{value < max ? value + 1 : ' '}</Text>
-          <Text style={{ fontSize: '84rpx', lineHeight: 1 }}>
+          <Text className={styles.pct} style={{ margin: 0 }}>
             {value}
-            <Text style={{ fontSize: '40rpx' }}>%</Text>
+            <Text className={styles.pctU}>%</Text>
           </Text>
           <Text style={small} onClick={() => onChange(clamp(value - 1))}>{value > min ? value - 1 : ' '}</Text>
-          <Text className={styles.hint}>{props.caption}</Text>
         </View>
       </View>
     </View>
@@ -538,7 +511,7 @@ function PowerPick({ kind, onChange }: { kind: Kind; onChange: (k: Kind) => void
 // Repeat: tap the days (Mo–Su), evenly spaced across the card. A blue ring goes round Mon–Fri
 // (weekdays), Sat–Sun (weekend) or all seven (every day). Under it a blue drop-down (like the Save
 // button) for Once / Every day / Weekdays / Weekend, so you don't have to tap days off one by one.
-function Days({ value, onChange }: { value: number; onChange: (d: number) => void; onPicked?: () => void }) {
+function Days({ value, onChange, unset, onPreset }: { value: number; onChange: (d: number) => void; unset?: boolean; onPreset?: () => void }) {
   const [open, setOpen] = useState(false);
   const every = value === EVERY_DAY;
   const wd = !every && (value & WEEKDAYS) === WEEKDAYS;
@@ -563,7 +536,7 @@ function Days({ value, onChange }: { value: number; onChange: (d: number) => voi
         onClick={() => setOpen(o => !o)}
         style={{ position: 'relative', textAlign: 'center', backgroundColor: BLUE, borderColor: 'transparent', color: '#ffffff', fontWeight: 600, marginBottom: '12rpx' }}
       >
-        <Text>{daysText(value)}</Text>
+        <Text>{unset ? 'Choose' : daysText(value)}</Text>
         <Text style={{ position: 'absolute', right: '32rpx' }}>{open ? '▴' : '▾'}</Text>
       </View>
       {open
@@ -573,11 +546,12 @@ function Days({ value, onChange }: { value: number; onChange: (d: number) => voi
               onClick={() => {
                 onChange(v);
                 setOpen(false);
+                onPreset?.();
               }}
               style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10rpx', padding: '20rpx 8rpx', borderTop: '2rpx solid rgba(128,128,128,0.12)' }}
             >
-              {v === value ? <Icon name={ic.check} size="32rpx" color={BLUE} /> : null}
-              <Text style={{ fontSize: '30rpx', color: v === value ? BLUE : undefined, fontWeight: v === value ? 600 : 400 }}>{label}</Text>
+              {!unset && v === value ? <Icon name={ic.check} size="32rpx" color={BLUE} /> : null}
+              <Text style={{ fontSize: '30rpx', color: !unset && v === value ? BLUE : undefined, fontWeight: !unset && v === value ? 600 : 400 }}>{label}</Text>
             </View>
           )).concat(
             <View
@@ -636,23 +610,19 @@ function Days({ value, onChange }: { value: number; onChange: (d: number) => voi
 
 // A section that folds into a full-width bar (centred text) showing the current choice, like the
 // output picker. Tap the bar, or the section title, to open / close it.
-function Fold2(props: { title: string; summary: string; open: boolean; onToggle: () => void; icon?: string; children: React.ReactNode }) {
-  // like the Wi-Fi card on the Device tab: one row (icon, title, value, arrow); tap it to open or close
+function Fold2(props: { title: string; summary: string; open: boolean; onToggle: () => void; icon?: string; waiting?: boolean; first?: boolean; children: React.ReactNode }) {
+  // one step of the flow: the shared card header (icon, title, value, arrow); tap it to open or close
   return (
-    <View style={{ borderTop: '2rpx solid rgba(128,128,128,0.15)', marginTop: '16rpx' }}>
-      <View className={styles.foldRow} style={{ padding: '22rpx 0' }} onClick={props.onToggle}>
-        <View className={styles.foldLeft}>
-          {props.icon ? <Icon name={props.icon} size="44rpx" color={BLUE} /> : null}
-          <Text className={styles.foldName}>{props.title}</Text>
-        </View>
-        <View className={styles.foldLeft} style={{ minWidth: 0, marginLeft: '16rpx' }}>
-          {props.open ? null : (
-            <Text className={styles.foldSum} style={{ color: BLUE, textAlign: 'right' }}>
-              {props.summary}
-            </Text>
-          )}
-          <Text className={styles.chev}>{props.open ? '▴' : '▾'}</Text>
-        </View>
+    <View style={props.first ? undefined : { borderTop: '2rpx solid rgba(128,128,128,0.15)', marginTop: '16rpx' }}>
+      <View style={{ padding: '22rpx 0' }}>
+      <CardHead icon={props.icon || ic.clock} title={props.title} dim={props.waiting} onClick={props.waiting ? undefined : props.onToggle}>
+        {props.open ? null : (
+          <Text className={styles.foldSum} style={{ textAlign: 'right' }}>
+            {props.summary}
+          </Text>
+        )}
+        {props.waiting ? null : <Text className={styles.chev}>{props.open ? '▴' : '▾'}</Text>}
+      </CardHead>
       </View>
       {props.open ? <View style={{ paddingBottom: '8rpx' }}>{props.children}</View> : null}
     </View>
@@ -677,127 +647,202 @@ function Warn({ text }: { text: string }) {
 }
 
 // ------------------------------------------------------------------ schedule editor (full screen)
-function Editor(props: { list: Entry[]; index: number; start: Entry; onSave: (list: Entry[]) => void; onClose: () => void }) {
+// The editor is a short flow: output (on/off) → When → Repeat → Battery guard. A new schedule starts
+// with nothing chosen and only the first step open; each finished step folds into its summary row and
+// the next one opens. Tap a finished row to change it. Editing an existing schedule: all rows folded.
+type Step = 'action' | 'when' | 'repeat' | 'guard';
+function Editor(props: { list: Entry[]; index: number; start: Entry; onSave: (list: Entry[]) => void; onClose: () => void; live: Live; onNow: (g: Group, action: string) => void }) {
   const [d, setD] = useState<Entry>(props.start);
   const set = (p: Partial<Entry>) => setD(x => ({ ...x, ...p }));
   const def = GROUPS.find(g => g.key === d.group)!;
-  const whenGroup = d.kind === 'below' || d.kind === 'above' ? 'battery' : d.kind === 'time' ? 'time' : 'power';
-  const clash = findClash(props.list, d, props.index);
-  const why = clash;
-  const canSave = !why;
+  const whenGroup = d.kind === 'below' || d.kind === 'above' ? 'battery' : d.kind === 'time' ? 'time' : d.kind === 'timer' ? 'timer' : 'power';
   const isNew = props.index < 0;
-  // new: "When" open, the rest folded; editing: everything folded, showing the current choices
-  const [openWhen, setOpenWhen] = useState(isNew);
-  const [openRepeat, setOpenRepeat] = useState(false);
-  const [openGuard, setOpenGuard] = useState(false);
+  // Timer: "In" = do it later and leave it; "For" = do it now and switch back afterwards
+  const [timerFor, setTimerFor] = useState(false);
+  const [tHm, setTHm] = useState([0, 15]);
+  const [done, setDone] = useState<Record<Step, boolean>>({ action: !isNew, when: !isNew, repeat: !isNew, guard: !isNew });
+  const [groupPicked, setGroupPicked] = useState(!isNew); // a new schedule starts with no output chosen
+  const [whenPicked, setWhenPicked] = useState(!isNew); // Time / Battery / Solar-grid tapped
+  const [daysTouched, setDaysTouched] = useState(!isNew); // a day circle tapped
+  const [open, setOpen] = useState<Step | null>(isNew ? 'action' : null);
   const [showWhy, setShowWhy] = useState(false);
 
+  const isTimer = d.kind === 'timer';
+  const steps: Step[] = isTimer ? ['action', 'when'] : guardApplies(d) ? ['action', 'when', 'repeat', 'guard'] : ['action', 'when', 'repeat'];
+  const finish = (st: Step) => {
+    const nd = { ...done, [st]: true };
+    setDone(nd);
+    setOpen(steps.find(x => !nd[x]) || null); // the next open step, or all folded
+  };
+  const reachable = (st: Step) => steps.slice(0, steps.indexOf(st)).every(x => done[x]);
+  const allDone = steps.every(x => done[x]);
+  const clash = allDone ? findClash(props.list, d, props.index) : '';
+  const canSave = allDone && !clash;
   const save = () => {
     if (!canSave) {
-      setShowWhy(true); // say why instead of doing nothing
+      setShowWhy(true);
+      return;
+    }
+    if (isTimer) {
+      const secs = tHm[0] * 3600 + tHm[1] * 60;
+      if (timerFor) props.onNow(d.group, d.action); // now; the timer switches it back
+      const t: Entry = { ...d, kind: 'timer', at: nowS() + secs, days: 0, enabled: true, guard: 0, action: timerFor ? opposite(d.action) : d.action };
+      props.onSave([...props.list, t]);
       return;
     }
     props.onSave(isNew ? [...props.list, d] : props.list.map((x, k) => (k === props.index ? d : x)));
   };
-  const whenSummary = whenText(d);
+  // the light goes back to the mode it had (or Low); AC / DC simply flip
+  const opposite = (a: string) =>
+    d.group === 'light' ? (a !== 'off' ? 'off' : props.live.light && props.live.light !== 'off' ? props.live.light : 'low') : a === 'on' ? 'off' : 'on';
+  const dur = `${tHm[0] ? `${tHm[0]} h ` : ''}${tHm[1]} min`;
+  const timerSentence = () => {
+    const what = `${def.name} ${actionWord(d.action).toLowerCase()}`;
+    return timerFor ? `${what} now, back to ${actionWord(opposite(d.action)).toLowerCase()} after ${dur}` : `${what} in ${dur}, then it stays that way`;
+  };
+  const toggle = (st: Step) => setOpen(o => (o === st ? null : st));
+  const next = (st: Step) => (
+    <View className={styles.pill} style={{ backgroundColor: BLUE, borderColor: 'transparent', color: '#ffffff', fontWeight: 600, margin: '20rpx 0 0' }} onClick={() => finish(st)}>
+      <Text>Next</Text>
+    </View>
+  );
+  const actionWord = (a: string) => def.actions.find(x => x[0] === a)?.[1] || a;
+  const daysUnset = !done.repeat && !daysTouched;
 
   return (
     <View className={styles.card}>
-
-      <Tiles
-        value={d.group}
-        onChange={g => set({ group: g, action: GROUPS.find(x => x.key === g)!.actions[0][0], guard: GUARD_DEFAULT })}
-      />
-      {d.group === 'light' ? (
-        <Seg options={def.actions} value={d.action} onChange={action => set({ action, guard: action === 'off' ? 0 : d.guard || GUARD_DEFAULT })} />
-      ) : (
-        <TwoWay left="Off" right="On" value={d.action === 'on'} onChange={on => set({ action: on ? 'on' : 'off', guard: on ? d.guard || GUARD_DEFAULT : 0 })} />
-      )}
-
-      <Fold2 title="When" icon={ic.clock} summary={whenSummary} open={openWhen} onToggle={() => setOpenWhen(o => !o)}>
-      <Seg
-        options={[
-          ['time', 'Time'],
-          ['battery', 'Battery'],
-          ['power', 'Solar / grid'],
-        ]}
-        value={whenGroup}
-        onChange={v => set(v === 'battery' ? { kind: 'below', level: 20 } : v === 'power' ? { kind: 'gridLost' } : { kind: 'time' })}
-      />
-      <View style={{ minHeight: WHEN_H }}>
-        {d.kind === 'time' ? (
-          <TimeEntry keypadOnTap values={[d.hour, d.minute]} maxes={[23, 59]} labels={['Hours', 'Minutes']} onChange={([hour, minute]) => set({ hour, minute })} />
-        ) : null}
-
-        {whenGroup === 'battery' ? (
+      {/* 1. the output itself: its icon and name, Off / On (light: its modes) as buttons */}
+      <Fold2
+        first
+        title={groupPicked ? def.name : 'Output'}
+        icon={groupPicked ? def.icon : ic.plug}
+        summary={done.action ? actionWord(d.action) : ''}
+        open={open === 'action'}
+        onToggle={() => toggle('action')}
+      >
+        {/* which output (none chosen for a new schedule); picking another one asks for its action again */}
+        <Tiles
+          alwaysOpen
+          value={(groupPicked ? d.group : '') as Group}
+          onChange={g => {
+            setGroupPicked(true);
+            if (g === d.group) return;
+            set({ group: g, action: GROUPS.find(x => x.key === g)!.actions[0][0], guard: GUARD_DEFAULT });
+            setDone(x => ({ ...x, action: false }));
+          }}
+        />
+        {!groupPicked ? null : d.group === 'light' ? (
+          <Seg
+            options={def.actions}
+            value={done.action ? d.action : ''}
+            onChange={action => {
+              set({ action, guard: action === 'off' ? 0 : d.guard || GUARD_DEFAULT });
+              finish('action');
+            }}
+          />
+        ) : (
           <View>
-            <TwoWay left="Falls to" right="Rises to" value={d.kind === 'above'} onChange={up => set({ kind: up ? 'above' : 'below', level: up ? 100 : 20 })} />
-            <ArcSlider id="trigarc" size={140} value={d.level} min={1} max={100} onChange={level => set({ level })} caption={d.kind === 'below' ? 'falls to' : 'rises to'} />
-            <Text className={styles.hint} style={{ display: 'block', textAlign: 'center', marginTop: '4rpx' }}>
-              Drag the arc or swipe the number.
-            </Text>
+            <TwoWay left="Off" right="On" value={d.action === 'on'} onChange={on => set({ action: on ? 'on' : 'off', guard: on ? d.guard || GUARD_DEFAULT : 0 })} />
+            {next('action')}
+          </View>
+        )}
+      </Fold2>
+
+      {/* 2. when: pick Time / Battery / Solar-grid, set it, Next */}
+      <Fold2 title="When" icon={ic.clock} summary={done.when ? (isTimer ? `${timerFor ? 'For' : 'In'} ${dur}` : whenText(d)) : ''} open={open === 'when'} waiting={!reachable('when')} onToggle={() => toggle('when')}>
+        <Seg
+          options={[
+            ['time', 'Time'],
+            ['battery', 'Battery'],
+            ['power', 'Power'],
+            ...(isNew ? ([['timer', 'Timer']] as [string, string][]) : []),
+          ]}
+          value={whenPicked ? whenGroup : ''}
+          onChange={v => {
+            setWhenPicked(true);
+            set(v === 'battery' ? { kind: 'below', level: 20 } : v === 'power' ? { kind: 'gridLost' } : v === 'timer' ? { kind: 'timer' } : { kind: 'time' });
+          }}
+        />
+        {whenPicked ? (
+          <View>
+            <View style={{ minHeight: WHEN_H }}>
+              {d.kind === 'time' ? (
+                <TimeEntry keypadOnTap values={[d.hour, d.minute]} maxes={[23, 59]} labels={['Hours', 'Minutes']} onChange={([hour, minute]) => set({ hour, minute })} />
+              ) : null}
+              {whenGroup === 'battery' ? (
+                <View>
+                  <TwoWay left="Falls to" right="Rises to" value={d.kind === 'above'} onChange={up => set({ kind: up ? 'above' : 'below', level: up ? 100 : 20 })} />
+                  <ArcSlider id="trigarc" value={d.level} min={1} max={100} onChange={level => set({ level })} caption={d.kind === 'below' ? 'falls to' : 'rises to'} />
+                </View>
+              ) : null}
+              {whenGroup === 'power' ? <PowerPick kind={d.kind} onChange={kind => set({ kind })} /> : null}
+              {isTimer ? (
+                <View>
+                  <TwoWay left="In" right="For" value={timerFor} onChange={setTimerFor} />
+                  <TimeEntry keypadOnTap values={tHm} maxes={[23, 59]} labels={['Hours', 'Minutes']} onChange={setTHm} />
+                  <Text className={styles.hint} style={{ display: 'block', textAlign: 'center', marginTop: '8rpx' }}>
+                    {timerSentence()}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            {next('when')}
           </View>
         ) : null}
-
-        {whenGroup === 'power' ? <PowerPick kind={d.kind} onChange={kind => set({ kind })} /> : null}
-      </View>
       </Fold2>
 
-      <Fold2 title="Repeat" icon={ic.repeat} summary={daysText(d.days)} open={openRepeat} onToggle={() => setOpenRepeat(o => !o)}>
-        <Days value={d.days} onChange={days => set({ days })} />
+      {/* 3. repeat: a choice from the drop-down moves on by itself; your own days need Next */}
+      {isTimer ? null : (
+      <Fold2 title="Repeat" icon={ic.repeat} summary={done.repeat ? daysText(d.days) : ''} open={open === 'repeat'} waiting={!reachable('repeat')} onToggle={() => toggle('repeat')}>
+        <Days
+          value={daysUnset ? 0 : d.days}
+          unset={daysUnset}
+          onChange={days => {
+            set({ days });
+            setDaysTouched(true);
+          }}
+        />
+        {!daysUnset ? next('repeat') : null}
       </Fold2>
-      {!d.days ? (
+      )}
+
+      {/* 4. battery guard (only when it can apply): Off finishes, On shows the level and Next */}
+      {guardApplies(d) && !isTimer ? (
+        <Fold2
+          title="Battery guard"
+          icon={ic.shield}
+          summary={done.guard ? (d.guard ? `Skip below ${d.guard}%` : 'Off') : ''}
+          open={open === 'guard'}
+          waiting={!reachable('guard')}
+          onToggle={() => toggle('guard')}
+        >
+          <TwoWay left="Off" right="On" value={!!d.guard} onChange={on => set({ guard: on ? d.guard || GUARD_DEFAULT : 0 })} />
+          {d.guard ? <ArcSlider id="guardarc" value={d.guard} min={5} max={90} onChange={guard => set({ guard })} caption="skip below" /> : null}
+          {next('guard')}
+        </Fold2>
+      ) : null}
+
+      {done.repeat && !d.days ? (
         <Text className={styles.hint} style={{ display: 'block', margin: '8rpx 0 0' }}>
           Runs once at its next chance, then switches itself off (tick it again to reuse it).
         </Text>
       ) : null}
-
-      {guardApplies(d) ? (
-        <Fold2
-          title="Battery guard"
-          icon={ic.shield}
-          summary={d.guard ? `Skip below ${d.guard}%` : 'Off'}
-          open={openGuard}
-          onToggle={() => setOpenGuard(o => !o)}
-        >
-        <View>
-          <View className={styles.line} style={{ marginTop: '8rpx' }}>
-            <View style={{ flex: 1 }}>
-              <Text className={styles.label}>Battery guard</Text>
-              <Text className={styles.hint} style={{ display: 'block' }}>
-                {d.guard ? `Skip if the battery is below ${d.guard}%` : 'Off – runs at any battery level'}
-              </Text>
-            </View>
-            <Switch checked={!!d.guard} activeColor={BLUE} onChange={ev => set({ guard: ev.detail ? GUARD_DEFAULT : 0 })} />
-          </View>
-          {d.guard ? <ArcSlider id="guardarc" value={d.guard} min={5} max={90} size={170} onChange={guard => set({ guard })} caption="skip below" /> : null}
-        </View>
-        </Fold2>
-      ) : null}
-
       {clash ? <Warn text={clash} /> : null}
-      {!canSave && showWhy ? <Warn text={`Can't save yet: ${why}`} /> : null}
+      {!canSave && showWhy && clash ? <Warn text={`Can't save yet: ${clash}`} /> : null}
 
-      {/* same pill buttons as the timer (Start, +5 min) */}
       <View style={{ display: 'flex', gap: '20rpx', marginTop: '32rpx' }}>
-        <View className={styles.pill} style={{ textAlign: 'center' }} onClick={props.onClose}>
+        <View className={styles.pill} onClick={props.onClose}>
           <Text>Cancel</Text>
         </View>
-        <View
-          className={styles.pill}
-          style={{ textAlign: 'center', backgroundColor: canSave ? BLUE : 'rgba(128,128,128,0.3)', borderColor: 'transparent', color: '#ffffff', fontWeight: 600 }}
-          onClick={save}
-        >
-          <Text>Save</Text>
-        </View>
+        {allDone ? (
+          <View className={styles.pill} style={{ backgroundColor: canSave ? BLUE : 'rgba(128,128,128,0.3)', borderColor: 'transparent', color: '#ffffff', fontWeight: 600 }} onClick={save}>
+            <Text>Save</Text>
+          </View>
+        ) : null}
       </View>
 
       {props.index >= 0 ? (
-        <View
-          className={styles.pill}
-          style={{ marginTop: '32rpx', color: RED, textAlign: 'center' }}
-          onClick={() => props.onSave(props.list.filter((_, k) => k !== props.index))}
-        >
+        <View className={styles.pill} style={{ marginTop: '32rpx', color: RED }} onClick={() => props.onSave(props.list.filter((_, k) => k !== props.index))}>
           <Text>Delete schedule</Text>
         </View>
       ) : null}
@@ -805,10 +850,7 @@ function Editor(props: { list: Entry[]; index: number; start: Entry; onSave: (li
   );
 }
 
-// ------------------------------------------------------------------ timer view
-export type Live = { ac: boolean; dc: boolean; light: string };
-
-function TimerView(props: { group: Group; list: Entry[]; live: Live; onSave: (list: Entry[]) => void; onNow: (g: Group, action: string) => void }) {
+function TimerView(props: { group: Group; list: Entry[]; live: Live; onSave: (list: Entry[]) => void; onNow: (g: Group, action: string) => void; onClose?: () => void }) {
   const group = props.group;
   const isOn = (g: Group) => (g === 'light' ? !!props.live.light && props.live.light !== 'off' : !!props.live[g]);
   // "For" = what the output does while the timer runs (starts as it is now);
@@ -856,6 +898,11 @@ function TimerView(props: { group: Group; list: Entry[]; live: Live; onSave: (li
             <Text>Cancel timer</Text>
           </View>
         </View>
+        {props.onClose ? (
+          <View className={styles.pill} style={{ marginTop: '20rpx' }} onClick={props.onClose}>
+            <Text>Close</Text>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -905,8 +952,7 @@ export default function Schedules(props: {
   onNow: (group: Group, action: string) => void; // switch an output right away (timer "For")
 }) {
   const list = parse(props.value);
-  const [group, setGroup] = useState<Group>('ac');
-  const [view, setView] = useState<'list' | 'timer'>('list');
+  const [timerOf, setTimerOf] = useState<Group | null>(null); // a running timer opened from the list
   const [edit, setEdit] = useState<{ index: number; start: Entry } | null>(null);
   const [, tick] = useState(0);
   useEffect(() => {
@@ -917,25 +963,8 @@ export default function Schedules(props: {
     props.onSave(format(next));
     setEdit(null);
   };
-
-  const counts: Record<string, number> = {};
-  list.forEach(e => {
-    counts[e.group] = (counts[e.group] || 0) + 1;
-  });
-  const g = GROUPS.find(x => x.key === group)!;
-  // this output's schedules and timers; a running timer counts down at the top
-  const items = list
-    .map((e, i) => ({ e, i }))
-    .filter(x => x.e.group === group)
-    .sort((a, b) => sortKey(a.e) - sortKey(b.e));
-  useSecondTick(items.some(x => x.e.kind === 'timer' && x.e.enabled));
-  let next: { d: Date; e: Entry } | null = null;
-  items.forEach(({ e }) => {
-    const d = nextRun(e);
-    if (d && (!next || d < next.d)) next = { d, e };
-  });
-  const nx = next as { d: Date; e: Entry } | null;
-  const newEntry = (): Entry => ({
+  useSecondTick(list.some(e => e.kind === 'timer' && e.enabled));
+  const newEntry = (group: Group): Entry => ({
     group,
     kind: 'time',
     hour: 7,
@@ -956,140 +985,95 @@ export default function Schedules(props: {
     save(list.map((y, k) => (k === i ? { ...y, enabled: !y.enabled } : y)));
   };
 
+  if (edit) return <Editor list={list} index={edit.index} start={edit.start} onSave={save} onClose={() => setEdit(null)} live={props.live} onNow={props.onNow} />;
+  if (timerOf && timerFor(props.value, timerOf))
+    return <TimerView group={timerOf} list={list} live={props.live} onSave={l => props.onSave(format(l))} onNow={props.onNow} onClose={() => setTimerOf(null)} />;
+
   return (
     <View>
-      {/* 1. which output; folds into a bar once picked (hidden while the editor is open: it has its own) */}
-      <View className={styles.card} style={{ padding: '16rpx 20rpx', display: edit && view === 'list' ? 'none' : undefined }}>
-        <Tiles
-          value={group}
-          startOpen
-          counts={counts}
-          onChange={x => {
-            setEdit(null);
-            setGroup(x);
-          }}
-        />
-        {/* 2. what to set up for it */}
-        <View className={styles.seg} style={{ margin: '16rpx 0 0' }}>
-          {(
-            [
-              ['list', 'Schedules'],
-              ['timer', 'Timer'],
-            ] as ['list' | 'timer', string][]
-          ).map(([v, label]) => (
-            <View
-              key={v}
-              className={cx(styles.segBtn, v === view && styles.segSel)}
-              onClick={() => {
-                setEdit(null);
-                setView(v);
-              }}
-            >
-              <Text>{label}</Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {edit && view === 'list' ? (
-        <Editor list={list} index={edit.index} start={edit.start} onSave={save} onClose={() => setEdit(null)} />
-      ) : view === 'timer' ? (
-        <TimerView group={group} list={list} live={props.live} onSave={l => props.onSave(format(l))} onNow={props.onNow} />
-      ) : (
-        <View>
-          {nx ? (
-            <Text className={styles.hint} style={{ display: 'block', margin: '0 24rpx 12rpx' }}>
-              Next: {g.name} {actionText(nx.e.group, nx.e.action).toLowerCase()} · {dayWord(nx.d)} {hm(nx.d)}
-            </Text>
-          ) : null}
-
-          {!items.length ? (
-            <View className={styles.card} style={{ textAlign: 'center', padding: '40rpx 24rpx' }}>
-              <Icon name={ic.clock} size="64rpx" color={BLUE} />
-              <Text className={styles.label} style={{ display: 'block', marginTop: '12rpx' }}>
-                No schedules for {g.name} yet
-              </Text>
-              <Text className={styles.hint} style={{ display: 'block', marginTop: '8rpx' }}>
-                Tap + to switch it by time, battery level, solar or grid, or use Timer. The bridge runs them, also when the app is closed.
-              </Text>
-            </View>
-          ) : (
-            <View className={styles.card}>
-              {items.map(({ e, i }, n) => {
-                const isTimer = e.kind === 'timer';
-                const lt = isTimer ? null : lastText(e);
-                const nr = isTimer ? null : nextRun(e);
-                return (
-                  <View key={i} className={cx(styles.line, n === 0 && styles.lineFirst)} style={{ alignItems: 'center' }}>
-                    <View
-                      onClick={() => toggle(i)}
-                      style={{
-                        width: '60rpx',
-                        height: '60rpx',
-                        borderRadius: '30rpx',
-                        flexShrink: 0,
-                        marginRight: '20rpx',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        boxSizing: 'border-box',
-                        border: e.enabled ? 'none' : '4rpx solid rgba(128,128,128,0.45)',
-                        backgroundColor: e.enabled ? BLUE : 'transparent',
-                      }}
-                    >
-                      {e.enabled ? <Icon name={ic.check} size="40rpx" color="#ffffff" /> : null}
-                    </View>
-                    <View
-                      style={{ flex: 1 }}
-                      onClick={() => {
-                        if (isTimer) setView('timer');
-                        else setEdit({ index: i, start: { ...e } });
-                      }}
-                    >
-                      <Text style={{ fontSize: e.kind === 'time' || isTimer ? '56rpx' : '40rpx', lineHeight: 1.2, opacity: e.enabled ? 1 : 0.4, display: 'block', fontVariantNumeric: 'tabular-nums' } as any}>
-                        {isTimer ? (e.enabled ? countdown(e.at) : 'Paused') : whenText(e)}
-                      </Text>
-                      <Text className={styles.hint} style={{ display: 'block', opacity: e.enabled ? 1 : 0.6 }}>
-                        {isTimer
-                          ? `Timer · ${actionText(e.group, e.action).toLowerCase()} at ${hm(new Date(e.at * 1000))}`
-                          : `${actionText(e.group, e.action)} · ${daysText(e.days)}${e.guard && guardApplies(e) ? ` · min ${e.guard}%` : ''}${nr && e.enabled ? ` · next ${dayWord(nr)} ${hm(nr)}` : ''}`}
-                      </Text>
-                      {lt ? (
-                        <Text className={styles.hint} style={{ display: 'block', color: lt.color }}>
-                          {lt.text}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View
-                      onClick={() =>
-                        showModal({
-                          title: isTimer ? 'Cancel this timer?' : 'Delete this schedule?',
-                          content: `${g.name}: ${actionText(e.group, e.action).toLowerCase()} · ${isTimer ? `at ${hm(new Date(e.at * 1000))}` : whenText(e)}`,
-                          confirmText: isTimer ? 'Cancel timer' : 'Delete',
-                          cancelText: 'Keep',
-                          success: (r: any) => r?.confirm && save(list.filter((_, k) => k !== i)),
-                        } as any)
-                      }
-                      style={{ width: '72rpx', height: '72rpx', flexShrink: 0, marginLeft: '12rpx', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                    >
-                      <Icon name={ic.trash} size="48rpx" color={RED} />
-                    </View>
+      {GROUPS.map(g => {
+        const items = list
+          .map((e, i) => ({ e, i }))
+          .filter(x => x.e.group === g.key)
+          .sort((a, b) => sortKey(a.e) - sortKey(b.e));
+        if (!items.length) return null; // only outputs that have schedules get a card
+        return (
+          <View key={g.key} className={styles.card}>
+            <CardHead icon={g.icon} title={g.name} />
+            {items.map(({ e, i }) => {
+              const isTimer = e.kind === 'timer';
+              const lt = isTimer ? null : lastText(e);
+              const nr = isTimer ? null : nextRun(e);
+              return (
+                <View key={i} className={styles.line} style={{ alignItems: 'center' }}>
+                  <View
+                    onClick={() => toggle(i)}
+                    style={{
+                      width: '60rpx',
+                      height: '60rpx',
+                      borderRadius: '30rpx',
+                      flexShrink: 0,
+                      marginRight: '20rpx',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      boxSizing: 'border-box',
+                      border: e.enabled ? 'none' : '4rpx solid rgba(128,128,128,0.45)',
+                      backgroundColor: e.enabled ? BLUE : 'transparent',
+                    }}
+                  >
+                    {e.enabled ? <Icon name={ic.check} size="40rpx" color="#ffffff" /> : null}
                   </View>
-                );
-              })}
-            </View>
-          )}
-
-          <View style={{ display: 'flex', justifyContent: 'flex-end', margin: '8rpx 24rpx 24rpx' }}>
-            <View
-              onClick={() => setEdit({ index: -1, start: newEntry() })}
-              style={{ width: '112rpx', height: '112rpx', borderRadius: '56rpx', backgroundColor: BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <Icon name={ic.plus} size="56rpx" color="#ffffff" />
-            </View>
+                  <View
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      if (isTimer) setTimerOf(g.key);
+                      else setEdit({ index: i, start: { ...e } });
+                    }}
+                  >
+                    <Text style={{ fontSize: '40rpx', lineHeight: 1.2, opacity: e.enabled ? 1 : 0.4, display: 'block', fontVariantNumeric: 'tabular-nums' } as any}>
+                      {isTimer ? (e.enabled ? countdown(e.at) : 'Paused') : whenText(e)}
+                    </Text>
+                    <Text className={styles.hint} style={{ display: 'block', opacity: e.enabled ? 1 : 0.6 }}>
+                      {isTimer
+                        ? `Timer · ${actionText(e.group, e.action).toLowerCase()} at ${hm(new Date(e.at * 1000))}`
+                        : `${actionText(e.group, e.action)} · ${daysText(e.days)}${e.guard && guardApplies(e) ? ` · min ${e.guard}%` : ''}${nr && e.enabled ? ` · next ${dayWord(nr)} ${hm(nr)}` : ''}`}
+                    </Text>
+                    {lt ? (
+                      <Text className={styles.hint} style={{ display: 'block', color: lt.color }}>
+                        {lt.text}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View
+                    onClick={() =>
+                      showModal({
+                        title: isTimer ? 'Cancel this timer?' : 'Delete this schedule?',
+                        content: `${g.name}: ${actionText(e.group, e.action).toLowerCase()} · ${isTimer ? `at ${hm(new Date(e.at * 1000))}` : whenText(e)}`,
+                        confirmText: isTimer ? 'Cancel timer' : 'Delete',
+                        cancelText: 'Keep',
+                        success: (r: any) => r?.confirm && save(list.filter((_, k) => k !== i)),
+                      } as any)
+                    }
+                    style={{ width: '72rpx', height: '72rpx', flexShrink: 0, marginLeft: '12rpx', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  >
+                    <Icon name={ic.trash} size="48rpx" color={RED} />
+                  </View>
+                </View>
+              );
+            })}
           </View>
-        </View>
-      )}
+        );
+      })}
+      {/* one + for everything: the output is chosen in the first step */}
+      <View
+        className={styles.pill}
+        onClick={() => setEdit({ index: -1, start: newEntry('ac') })}
+        style={{ margin: '8rpx 0 24rpx', backgroundColor: BLUE, borderColor: 'transparent', color: '#ffffff', fontWeight: 600, gap: '10rpx' }}
+      >
+        <Icon name={ic.plus} size="36rpx" color="#ffffff" />
+        <Text>Add schedule</Text>
+      </View>
     </View>
   );
 }

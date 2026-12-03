@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Image, Text, View, createAnimation, createSelectorQuery, pageScrollTo, publishThingModelMessage, showToast } from '@ray-js/ray';
+import { Image, PageInstanceContext, Text, View, createAnimation, createSelectorQuery, pageScrollTo, publishThingModelMessage, showToast } from '@ray-js/ray';
 import { Circle, Icon, Switch } from '@ray-js/smart-ui';
 import { useActions, useDevice, useProps } from '@ray-js/panel-sdk';
 import eb3aImg from '../../res/eb3a.png';
@@ -7,7 +7,7 @@ import * as ic from '../../res/icons';
 import styles from './index.module.less';
 import History from './History';
 import { PANEL_DATE, PANEL_VERSION } from '../../version';
-import { Bars, Fold, signal } from './ui';
+import { BatteryRing, Bars, Fold, InfoTile, ringColor, signal } from './ui';
 import { BtDetails, ExtrasHome, ExtrasSettings, WifiDetails } from './Extras';
 import Schedules, { countdown, timerFor, useSecondTick } from './Schedules';
 
@@ -96,13 +96,44 @@ function Block(props: {
  * by the mini-app animation API (createAnimation), which the Tuya app renders natively; the ESP32 page
  * has a stand-in for it (web/shims/ray.tsx). */
 let dotIds = 0;
+// Scrolling the page upsets the Tuya app's step animations (the dots jumped back or sideways), so the
+// dots hide while the page scrolls and start again from the beginning of their wire once it stops.
+let lastScroll = 0;
+const scrollSubs = new Set<() => void>();
+const SCROLL_QUIET_MS = 500;
+function useScrollWatch() {
+  const ctx = React.useContext(PageInstanceContext as any) as any;
+  useEffect(() => {
+    const inst = ctx && ctx.$instance;
+    if (!inst || !inst.registerLifecycle) return undefined;
+    // registered once (usePageEvent would add another listener on every render)
+    return inst.registerLifecycle('onPageScroll', null, () => {
+      lastScroll = Date.now();
+      scrollSubs.forEach(f => f());
+    });
+  }, []);
+}
 const DOT_MS = 1700;
 function FlowDot({ side, reverse, color }: { side: 'L' | 'R'; reverse: boolean; color: string }) {
   const [id] = useState(() => `flowdot${++dotIds}`);
   const [anim, setAnim] = useState<any>(null);
   useEffect(() => {
     let alive = true;
-    const run = () =>
+    let pending: any = null;
+    let hidden = false;
+    const hide = () => {
+      if (pending) clearTimeout(pending);
+      pending = null;
+      if (hidden) return;
+      hidden = true;
+      const h = createAnimation({ duration: 0, timingFunction: 'linear', delay: 0 } as any);
+      h.opacity(0).step({ duration: 0 } as any);
+      setAnim(h.export());
+    };
+    scrollSubs.add(hide);
+    const run = () => {
+      if (Date.now() - lastScroll < SCROLL_QUIET_MS) return; // still scrolling: stay hidden
+      hidden = false;
       createSelectorQuery()
         .select(`#${id}`)
         .boundingClientRect((r: any) => {
@@ -124,24 +155,30 @@ function FlowDot({ side, reverse, color }: { side: 'L' | 'R'; reverse: boolean; 
           back.opacity(0).translate(pts[0][0], pts[0][1]).step({ duration: 0 } as any);
           setAnim(back.export());
           // 2. a moment later: show it, run along the wire, fade out at the end
-          setTimeout(() => {
-            if (!alive) return;
+          pending = setTimeout(() => {
+            pending = null;
+            if (!alive || Date.now() - lastScroll < SCROLL_QUIET_MS) return;
             const run = DOT_MS - 300;
             const leg1 = Math.abs(pts[1][0] - pts[0][0]) + Math.abs(pts[1][1] - pts[0][1]);
             const a = createAnimation(opts);
-            a.opacity(1).step({ duration: 40 } as any);
+            // every step carries the position: a step without one starts from the box corner, which on
+            // the output wires (path reversed) made the dot run only up and down
+            a.opacity(1).translate(pts[0][0], pts[0][1]).step({ duration: 40 } as any);
             a.translate(pts[1][0], pts[1][1]).step({ duration: Math.round((run * leg1) / total) } as any);
             a.translate(pts[2][0], pts[2][1]).step({ duration: Math.round((run * (total - leg1)) / total) } as any);
-            a.opacity(0).step({ duration: 120 } as any);
+            a.opacity(0).translate(pts[2][0], pts[2][1]).step({ duration: 120 } as any);
             setAnim(a.export());
           }, 80);
         })
         .exec();
+    };
     run();
     const t = setInterval(run, DOT_MS);
     return () => {
       alive = false;
       clearInterval(t);
+      if (pending) clearTimeout(pending);
+      scrollSubs.delete(hide);
     };
   }, [side, reverse]);
   // the box covers the wire's inner area; the dot starts on its outer corner (top of the vertical leg)
@@ -210,6 +247,7 @@ function RowIcon({ icon, color }: { icon: string; color: string }) {
 }
 
 export function Home() {
+  useScrollWatch();
   const raw = useProps(s => s) as Record<string, any>;
   // A tap shows straight away; the EB3A's own report replaces it (or it falls back after 10 s).
   const [pending, setPending] = useState<Record<string, { v: any; t: number }>>({});
@@ -294,7 +332,7 @@ export function Home() {
   const bleRssi = Number(p.ble_rssi) || 0; // DP 130 (Tuya) or /api/state (ESP32 page)
   const wifiIcon = !online ? ic.wifiOff : !rssi || rssi >= -60 ? ic.wifi : rssi >= -70 ? ic.wifi2 : ic.wifi1;
 
-  const ringColor = soc < 20 ? RED : soc < 50 ? ORANGE : GREEN;
+  const ringCol = ringColor(soc);
   const batIcon =
     netW > 0
       ? ic.batteryCharging
@@ -385,18 +423,9 @@ export function Home() {
         <Wire dir="in" left={solarW > 0 ? styles.lineOn : ''} right={grid ? styles.lineOn : ''} />
 
         <View className={styles.gaugeWrap} onClick={pick('battery')}>
-          <Circle
-            percent={soc}
-            size={198}
-            trackWidth={14}
-            mode="angle2"
-            round
-            fillColor={ringColor}
-            trackColor="rgba(128,128,128,0.22)"
-            maskColor="rgba(0,0,0,0)"
-          />
+          <BatteryRing percent={soc} />
           <View className={styles.gaugeMid}>
-            <Icon name={batIcon} size="56rpx" color={ringColor} />
+            <Icon name={batIcon} size="56rpx" color={ringCol} />
             <Text className={styles.pct}>
               {soc}
               <Text className={styles.pctU}>%</Text>
@@ -412,7 +441,7 @@ export function Home() {
           </View>
         </View>
         <Text className={styles.hint} style={{ textAlign: 'center', margin: '-8rpx 0 4rpx', color: status === 'charging' ? GREEN : undefined }}>
-          {online ? STATUS[status] || '' : 'Offline'}
+          {online ? (status === 'full' ? '' : STATUS[status] || '') : 'Offline'}
 
         </Text>
         {online && alert ? (
@@ -583,17 +612,16 @@ export function Home() {
           </Text>
           {/* serial and the EB3A's own firmware, side by side under the name */}
           <View style={{ display: 'flex', gap: '12rpx' }}>
-            <View className={styles.tile} style={{ width: 'auto', flex: 1, marginBottom: 0, minWidth: 0, padding: '14rpx 16rpx' }}>
-              <Text className={styles.hint}>Serial</Text>
-              <Text className={styles.fw} style={{ fontSize: '28rpx', whiteSpace: 'nowrap' } as any}>
-                {String(p.serial_number || serial || '').replace(/^[A-Z]+\d?[A-Z]+(?=\d{6,})/, '') || '–'}
-              </Text>
-            </View>
-            <View className={styles.tile} style={{ width: 'auto', flex: 1, marginBottom: 0, minWidth: 0, padding: '14rpx 16rpx' }}>
-              <Text className={styles.hint}>Firmware</Text>
-              <Text className={styles.fw} style={{ fontSize: '28rpx' }}>ARM {p.arm_version || '–'}</Text>
-              <Text className={styles.fw} style={{ fontSize: '28rpx' }}>DSP {p.dsp_version || '–'}</Text>
-            </View>
+            <InfoTile
+              label="Serial"
+              values={[String(p.serial_number || serial || '').replace(/^[A-Z]+\d?[A-Z]+(?=\d{6,})/, '') || '–']}
+              style={{ width: 'auto', flex: 1, marginBottom: 0, minWidth: 0, padding: '14rpx 16rpx', whiteSpace: 'nowrap' }}
+            />
+            <InfoTile
+              label="Firmware"
+              values={[`ARM ${p.arm_version || '–'}`, `DSP ${p.dsp_version || '–'}`]}
+              style={{ width: 'auto', flex: 1, marginBottom: 0, minWidth: 0, padding: '14rpx 16rpx' }}
+            />
           </View>
         </View>
       </View>
@@ -606,28 +634,14 @@ export function Home() {
         summary={[p.usable_capacity ? `${p.usable_capacity} Wh` : '', p.battery_health ? `${p.battery_health} %` : ''].filter(Boolean).join(' · ') || '–'}
       >
       <View className={styles.tiles}>
-        <View className={styles.tile}>
-          <Text className={styles.hint}>Usable capacity</Text>
-          <Text className={styles.big}>{p.usable_capacity ? `${p.usable_capacity} Wh` : '–'}</Text>
-          <Text className={styles.hint}>at the outlets (after losses)</Text>
-        </View>
-        <View className={styles.tile}>
-          <Text className={styles.hint}>Health</Text>
-          <Text className={styles.big}>{p.battery_health ? `${p.battery_health} %` : '–'}</Text>
-          <Text className={styles.hint}>cells vs 268.8 Wh rated</Text>
-        </View>
-        <View className={styles.tile}>
-          <Text className={styles.hint}>Pack voltage</Text>
-          <Text className={styles.big}>≈{PACK_V.toFixed(1)} V</Text>
-          <Text className={styles.hint}>nominal (not reported)</Text>
-        </View>
-        <View className={styles.tile}>
-          <Text className={styles.hint}>{status === 'battery' ? 'Time left' : 'Status'}</Text>
-          <Text className={styles.big}>{status === 'battery' ? (remaining > 0 ? hm(remaining) : '–') : STATUS[status]}</Text>
-          <Text className={styles.hint}>
-            {status === 'battery' ? 'at the current load' : status === 'charging' ? `${Math.round(netW)} W into the battery` : 'battery not in use'}
-          </Text>
-        </View>
+        <InfoTile label="Usable capacity" values={[p.usable_capacity ? `${p.usable_capacity} Wh` : '–']} note="at the outlets (after losses)" />
+        <InfoTile label="Health" values={[p.battery_health ? `${p.battery_health} %` : '–']} note="cells vs 268.8 Wh rated" />
+        <InfoTile label="Pack voltage" values={[`≈${PACK_V.toFixed(1)} V`]} note="nominal (not reported)" />
+        <InfoTile
+          label={status === 'battery' ? 'Time left' : 'Status'}
+          values={[status === 'battery' ? (remaining > 0 ? hm(remaining) : '–') : STATUS[status]]}
+          note={status === 'battery' ? 'at the current load' : status === 'charging' ? `${Math.round(netW)} W into the battery` : 'battery not in use'}
+        />
       </View>
       </Fold>
 
@@ -635,16 +649,8 @@ export function Home() {
       <Fold icon={ic.info} iconColor={BLUE} title="Versions" summary={`${(bridge[0] || 'ESP32').replace('ESP32-', '')} ${bridge[1] || '1.x'} · ${PANEL_VERSION}`}>
       <View className={styles.tiles}>
         {/* the ESP32 that links the EB3A to Tuya (DP 134 "chip · firmware"; older bridges don't send it) */}
-        <View className={styles.tile}>
-          <Text className={styles.hint}>Bridge</Text>
-          <Text className={styles.big}>{bridge[0] || 'ESP32'}</Text>
-          <Text className={styles.hint}>firmware {bridge[1] || '1.x'}</Text>
-        </View>
-        <View className={styles.tile}>
-          <Text className={styles.hint}>Panel</Text>
-          <Text className={styles.big}>{PANEL_VERSION}</Text>
-          <Text className={styles.hint}>{PANEL_DATE}</Text>
-        </View>
+        <InfoTile label="Bridge" values={[bridge[0] || 'ESP32']} note={`firmware ${bridge[1] || '1.x'}`} />
+        <InfoTile label="Panel" values={[PANEL_VERSION]} note={PANEL_DATE} />
       </View>
       </Fold>
 

@@ -1,12 +1,70 @@
 // Shared building blocks of the EB3A page (Tuya app and ESP32 page).
 import React, { useState } from 'react';
 import { Text, View } from '@ray-js/ray';
-import { Icon } from '@ray-js/smart-ui';
+import { Circle, Icon } from '@ray-js/smart-ui';
 import styles from './index.module.less';
 
 const GREEN = '#1d9e75';
+const ORANGE = '#ef9f27';
+const RED = '#e24b4a';
+
+/** Battery colour used everywhere: red below 20 %, orange below 50 %, green above. */
+export const ringColor = (p: number) => (p < 20 ? RED : p < 50 ? ORANGE : GREEN);
+
+/** The battery ring (Home gauge, schedule battery level and battery guard): one element, one look. */
+export function BatteryRing({ percent }: { percent: number }) {
+  return (
+    <Circle
+      percent={percent}
+      size={180}
+      trackWidth={14}
+      mode="angle2"
+      round
+      fillColor={ringColor(percent)}
+      trackColor="rgba(128,128,128,0.22)"
+      maskColor="rgba(0,0,0,0)"
+    />
+  );
+}
 const cx2 = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
 const MUTED = 'var(--app-B1-N3, #9a9aa1)';
+const BLUE = '#007aff';
+
+/**
+ * Card header used everywhere (Device folds, schedule steps, schedule groups): icon + title on the
+ * left, whatever `children` is on the right (summary and arrow, or a + button).
+ */
+export function CardHead(props: { icon: string; iconColor?: string; title: string; onClick?: () => void; dim?: boolean; children?: React.ReactNode }) {
+  return (
+    <View className={styles.foldRow} style={props.dim ? { opacity: 0.35 } : undefined} onClick={props.onClick}>
+      <View className={styles.foldLeft}>
+        <Icon name={props.icon} size="44rpx" color={props.iconColor || BLUE} />
+        <Text className={styles.foldName}>{props.title}</Text>
+      </View>
+      <View className={styles.foldLeft} style={{ minWidth: 0, marginLeft: '16rpx' }}>
+        {props.children}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Info tile used everywhere: a top label (always), one or more values in bold, an optional note
+ * underneath. Width and height come from where it sits (`style`).
+ */
+export function InfoTile(props: { label: string; values: React.ReactNode[]; note?: string; style?: any }) {
+  return (
+    <View className={styles.tile} style={props.style}>
+      <Text className={styles.hint}>{props.label}</Text>
+      {props.values.map((v, i) => (
+        <Text key={i} className={styles.fw}>
+          {v}
+        </Text>
+      ))}
+      {props.note ? <Text className={styles.hint}>{props.note}</Text> : null}
+    </View>
+  );
+}
 
 /** dBm -> 0..3 bars and a word, same thresholds as the old dashboard */
 export function signal(dbm?: number) {
@@ -41,13 +99,7 @@ export function Fold(props: {
   const [open, setOpen] = useState(false);
   return (
     <View className={styles.card}>
-      <View className={styles.foldRow} onClick={() => setOpen(o => !o)}>
-        <View className={styles.foldLeft}>
-          <Icon name={props.icon} size="44rpx" color={props.iconColor} />
-          <Text className={styles.foldName}>{props.title}</Text>
-        </View>
-        {/* summary stays on the header line: bars + "-18 dBm · Excellent" */}
-        <View className={styles.foldLeft}>
+      <CardHead icon={props.icon} iconColor={props.iconColor} title={props.title} onClick={() => setOpen(o => !o)}>
           {props.level ? <Bars level={props.level} color={props.ok ? GREEN : MUTED} /> : null}
           {props.summary && props.level ? (
             // signal cards: bars | dBm | quality in fixed columns, so the rows line up under each other
@@ -59,8 +111,7 @@ export function Fold(props: {
             <Text className={props.ok == null ? styles.foldSum : props.ok ? styles.okTxt : styles.badTxt}>{props.summary}</Text>
           ) : null}
           <Text className={styles.chev}>{open ? '▴' : '▾'}</Text>
-        </View>
-      </View>
+      </CardHead>
       {open ? <View className={styles.foldBody}>{props.children}</View> : null}
     </View>
   );

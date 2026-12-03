@@ -449,7 +449,7 @@ function Export() {
       <div className={styles.statusRow} style={{ alignItems: 'center', marginBottom: 8 }}>
         <span className={styles.label}>Google Sheet</span>
         {SHEET ? (
-<a className={styles.pill} style={{ flex: 'none', padding: '9px 14px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }} href={SHEET} target="_blank" rel="noreferrer">
+<a className={styles.pill} style={{ flex: 'none', padding: '0 14px', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }} href={SHEET} target="_blank" rel="noreferrer">
           <Icon name={ic.table} size="36rpx" color="currentColor" /> Open sheet
         </a>
         ) : null}

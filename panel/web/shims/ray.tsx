@@ -138,9 +138,48 @@ export function showToast({ title }: { title: string }) {
   toastEl.classList.add('show');
   setTimeout(() => toastEl && toastEl.classList.remove('show'), 2500);
 }
-export function showModal(o: { title: string; content?: string; success?: (r: { confirm: boolean }) => void }) {
-  const ok = window.confirm(o.content ? `${o.title}\n\n${o.content}` : o.title);
-  o.success?.({ confirm: ok });
+export function showModal(o: { title: string; content?: string; confirmText?: string; cancelText?: string; success?: (r: { confirm: boolean }) => void }) {
+  // our own dialog: window.confirm is blocked in some embedded browsers (the delete did nothing there)
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px';
+  const box = document.createElement('div');
+  box.style.cssText = `background:${dark ? '#1c1c1e' : '#fff'};color:${dark ? '#f2f2f4' : '#1d1d1f'};border-radius:16px;padding:20px;max-width:320px;width:100%;font:15px system-ui,sans-serif;text-align:center`;
+  const t = document.createElement('div');
+  t.textContent = o.title;
+  t.style.cssText = 'font-weight:600;font-size:16px';
+  box.appendChild(t);
+  if (o.content) {
+    const c = document.createElement('div');
+    c.textContent = o.content;
+    c.style.cssText = 'margin-top:8px;font-size:13px;opacity:.7';
+    box.appendChild(c);
+  }
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:10px;margin-top:18px';
+  const btn = (label: string, primary: boolean, ok: boolean) => {
+    const b = document.createElement('div');
+    b.textContent = label;
+    b.style.cssText = `flex:1;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px;cursor:pointer;font-size:14px;${
+      primary ? 'background:#e24b4a;color:#fff;font-weight:600' : `border:1px solid ${dark ? 'rgba(255,255,255,.2)' : 'rgba(0,0,0,.15)'}`
+    }`;
+    b.onclick = () => {
+      wrap.remove();
+      o.success?.({ confirm: ok });
+    };
+    return b;
+  };
+  row.appendChild(btn(o.cancelText || 'Cancel', false, false));
+  row.appendChild(btn(o.confirmText || 'OK', true, true));
+  box.appendChild(row);
+  wrap.appendChild(box);
+  wrap.onclick = e => {
+    if (e.target === wrap) {
+      wrap.remove();
+      o.success?.({ confirm: false });
+    }
+  };
+  document.body.appendChild(wrap);
 }
 
 // ---- controls: same call the panel makes, sent to the ESP32 instead of the Tuya cloud
@@ -171,3 +210,31 @@ export async function getLogInSpecifiedTime(p: { offset: number; startTime?: str
   }
   return { total: dps.length, dps, hasNext: false };
 }
+
+// Page lifecycle for the browser: only onPageScroll is used (window scroll)
+export const PageInstanceContext = React.createContext<any>({
+  $instance: {
+    registerLifecycle(name: string, _ctx: any, fn: (e: any) => void) {
+      if (name !== 'onPageScroll' || typeof window === 'undefined') return () => {};
+      const h = () => fn({ scrollTop: window.scrollY });
+      window.addEventListener('scroll', h, { passive: true });
+      return () => window.removeEventListener('scroll', h);
+    },
+  },
+});
+
+// Input for the browser: a text field with the numeric keyboard on phones (Tuya: <Input type="number">)
+export const Input = (p: any) => (
+  <input
+    type="text"
+    inputMode="numeric"
+    autoFocus={!!p.focus}
+    maxLength={p.maxlength}
+    defaultValue={p.value}
+    placeholder={p.placeholder}
+    style={{ border: 'none', outline: 'none', background: 'transparent', padding: 0, font: 'inherit', ...fixStyle(p.style) }}
+    onChange={e => p.onInput && p.onInput({ detail: { value: e.target.value } })}
+    onBlur={() => p.onBlur && p.onBlur({})}
+    onKeyDown={e => e.key === 'Enter' && p.onConfirm && p.onConfirm({})}
+  />
+);

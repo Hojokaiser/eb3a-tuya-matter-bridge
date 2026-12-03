@@ -12,7 +12,7 @@
 .page {
   min-height: 100vh;
   // room for the fixed tab bar at the bottom
-  padding: 24rpx 24rpx calc(200rpx + env(safe-area-inset-bottom));
+  padding: 24rpx 24rpx calc(172rpx + env(safe-area-inset-bottom));
   box-sizing: border-box;
   background-color: var(--app-B1, #f4f5f7);
   color: var(--app-B1-N1, #1d1d1f);
@@ -92,7 +92,7 @@
   flex-direction: column;
 }
 .devName {
-  font-size: 34rpx;
+  font-size: 36rpx;
   font-weight: 600;
   margin-bottom: 4rpx;
 }
@@ -145,10 +145,11 @@
   justify-content: space-between;
 }
 .block {
+  // same box as the info tiles (.tile); only the coloured border and the switch are its own
   width: 48.5%;
   box-sizing: border-box;
-  border-radius: 24rpx;
-  padding: 20rpx 10rpx;
+  border-radius: 28rpx;
+  padding: 16rpx;
   background-color: @soft;
   border: 4rpx solid transparent;
   display: flex;
@@ -178,7 +179,7 @@
   margin-right: 14rpx;
 }
 .title {
-  font-size: 28rpx;
+  font-size: 30rpx;
   font-weight: 600;
 }
 
@@ -188,7 +189,7 @@
   align-items: baseline;
   justify-content: center;
   line-height: 1.55;
-  font-size: 30rpx;
+  font-size: 28rpx; // same as the info tile values
 }
 .valSmall {
   font-size: 27rpx;
@@ -203,6 +204,7 @@
   width: 150rpx;
   text-align: right;
   font-variant-numeric: tabular-nums;
+  font-weight: 600; // main data in bold, as in the info tiles
 }
 .est {
   color: @orange;
@@ -363,8 +365,8 @@
 // battery gauge
 .gaugeWrap {
   position: relative;
-  width: 396rpx;
-  height: 396rpx;
+  width: 360rpx;
+  height: 360rpx;
   margin: 0 auto;
 }
 .gaugeMid {
@@ -426,6 +428,16 @@
   padding-top: 18rpx;
   border-top: 2rpx solid @line;
 }
+// Every button in the panel: same height and text size (segments, pills, Save/Cancel, ranges...)
+.btnSize() {
+  box-sizing: border-box;
+  height: 80rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 28rpx;
+}
 .seg {
   display: flex;
   margin: 16rpx -6rpx 0;
@@ -433,15 +445,14 @@
 .segBtn {
   flex: 1;
   margin: 0 6rpx;
-  padding: 19rpx 0;
-  text-align: center;
+  .btnSize();
   border-radius: 20rpx;
-  font-size: 24rpx;
   background-color: @soft;
 }
 .segSel {
   background-color: @blue;
   color: #ffffff;
+  font-weight: 600;
 }
 
 // battery tiles
@@ -456,7 +467,7 @@
   box-sizing: border-box;
   background-color: @soft;
   border-radius: 28rpx;
-  padding: 19rpx;
+  padding: 16rpx;
   margin-bottom: 14rpx;
 }
 .big {
@@ -480,20 +491,20 @@
 .pill {
   flex: 1;
   margin: 0 8rpx;
-  padding: 15rpx 0;
-  text-align: center;
+  .btnSize();
+  padding: 0 24rpx;
   border-radius: 999rpx;
-  font-size: 24rpx;
   border: 2rpx solid @line;
   background-color: @card;
 }
 .pill4 {
-  font-size: 26rpx;
+  font-size: 28rpx;
 }
 .pillSel {
   background-color: @blue;
   border-color: @blue;
   color: #ffffff;
+  font-weight: 600;
 }
 .sep {
   height: 2rpx;
@@ -536,13 +547,11 @@
   border-top: 2rpx solid @line;
 }
 .okTxt {
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: 28rpx;
   color: @green;
 }
 .badTxt {
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: 28rpx;
   color: @red;
 }
 .foot {
@@ -564,9 +573,8 @@
   background-color: @soft;
 }
 .foldTitle {
-  font-size: 30rpx;
-  font-weight: 600;
-  color: @blue;
+  font-size: 28rpx;
+  color: @muted;
 }
 
 // Home: status line with Wi-Fi bars and Bluetooth icon
@@ -620,11 +628,6 @@
 }
 
 // Light tab
-// the light choices may be taller: there is room on that tab
-.lightCard .segBtn {
-  padding: 30rpx 0;
-  font-size: 32rpx;
-}
 .lightCard {
   display: flex;
   flex-direction: column;
@@ -647,7 +650,7 @@
 }
 .lightState {
   display: block;
-  font-size: 40rpx;
+  font-size: 36rpx;
   font-weight: 600;
   margin-bottom: 6rpx;
 }
@@ -663,9 +666,8 @@
   flex-direction: column;
   margin: 24rpx 0 0;
   .segBtn {
+    flex: none; // in a column flex: 1 would squash the height
     margin: 0 0 12rpx;
-    padding: 20rpx 0;
-    font-size: 30rpx;
   }
 }
 .foldSum {
