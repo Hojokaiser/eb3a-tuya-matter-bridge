@@ -1,0 +1,16 @@
+{
+  "name": "EB3A Tuya + Matter bridge",
+  "version": "2.0.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C6",
+      "parts": [
+        {
+          "path": "eb3a-bridge-c6.bin",
+          "offset": 0
+        }
+      ]
+    }
+  ]
+}

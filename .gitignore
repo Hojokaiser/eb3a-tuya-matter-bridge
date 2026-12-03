@@ -1,0 +1,21 @@
+# personal settings and secrets: never commit
+firmware/src/config.h
+firmware/src/tuya_qr.h
+firmware/src/secrets.h
+
+# build output
+firmware/.pio/
+firmware/.dummy/
+firmware/managed_components/
+firmware/sdkconfig.*
+!firmware/sdkconfig.custom
+firmware/dependencies.lock
+panel/node_modules/
+panel/dist/
+panel/.ray/
+panel/.theia/
+panel/web/dist/
+*.log
+.DS_Store
+.vscode/
+.claude/

@@ -1,0 +1,691 @@
+// compact v1: sizes reduced ~10-20% (user asked for a smaller layout)
+// 750rpx = screen width (1 dashboard px = 2rpx). Sizes and colours copy the ESP32 dashboard.
+@green: #1d9e75;
+@orange: #ef9f27;
+@blue: #378add;
+@red: #e24b4a;
+@muted: var(--app-B1-N3, #6e6e73);
+@soft: var(--app-B1, #f1f2f5);
+@card: var(--app-B3, #ffffff);
+@line: rgba(128, 128, 128, 0.25);
+
+.page {
+  min-height: 100vh;
+  // room for the fixed tab bar at the bottom
+  padding: 24rpx 24rpx calc(200rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background-color: var(--app-B1, #f4f5f7);
+  color: var(--app-B1-N1, #1d1d1f);
+}
+.card {
+  background-color: @card;
+  border-radius: 31rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+.muted {
+  font-size: 26rpx;
+  color: @muted;
+}
+.strong {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+// device row + chips
+.device {
+  display: flex;
+  align-items: center;
+  padding: 24rpx 28rpx;
+}
+.photo {
+  width: 120rpx;
+  height: 120rpx;
+  margin-right: 24rpx;
+  flex: none;
+}
+.powerBtn {
+  margin-left: auto;
+  padding: 12rpx 16rpx;
+}
+// bottom tab bar (Home / History / Settings / Device)
+.tabBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  // full width on a phone; centred under the 480px page in a desktop browser
+  max-width: 960rpx;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-around;
+  padding: 12rpx 8rpx calc(14rpx + env(safe-area-inset-bottom));
+  background-color: @card;
+  border-top: 2rpx solid @line;
+}
+.tabItem {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 24rpx;
+  color: @muted;
+  padding: 4rpx 0;
+}
+.tabSel {
+  color: @blue;
+  font-weight: 600;
+}
+.tabIcon {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 42rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: @soft;
+  margin-bottom: 6rpx;
+}
+.devText {
+  display: flex;
+  flex-direction: column;
+}
+.devName {
+  font-size: 34rpx;
+  font-weight: 600;
+  margin-bottom: 4rpx;
+}
+.chipRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8rpx 24rpx;
+}
+.chips {
+  display: flex;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  margin-left: 12rpx;
+  font-size: 26rpx;
+}
+.chipOk {
+  background-color: rgba(29, 158, 117, 0.15);
+  color: @green;
+}
+.chipBad {
+  background-color: rgba(226, 75, 74, 0.15);
+  color: @red;
+}
+.chipTxt {
+  margin-left: 8rpx;
+}
+
+.group {
+  display: block;
+  font-size: 26rpx;
+  color: @muted;
+  margin: 0 4rpx 16rpx;
+}
+.section {
+  display: block;
+  font-size: 22rpx;
+  font-weight: 600;
+  color: @muted;
+  margin: 29rpx 6rpx 13rpx;
+}
+
+// input / output blocks
+.row {
+  display: flex;
+  justify-content: space-between;
+}
+.block {
+  width: 48.5%;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  padding: 20rpx 10rpx;
+  background-color: @soft;
+  border: 4rpx solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.act {
+  border-color: @green;
+}
+.on {
+  border-color: @orange;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12rpx;
+}
+.badge {
+  width: 61rpx;
+  height: 61rpx;
+  border-radius: 31rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: @card;
+  margin-right: 14rpx;
+}
+.title {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+// value lines: [≈][number right-aligned][unit] so decimals line up
+.val {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  line-height: 1.55;
+  font-size: 30rpx;
+}
+.valSmall {
+  font-size: 27rpx;
+  line-height: 1.35;
+}
+.ap {
+  width: 36rpx;
+  text-align: center;
+  color: @orange;
+}
+.num {
+  width: 150rpx;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.est {
+  color: @orange;
+}
+.unit {
+  width: 50rpx;
+  padding-left: 10rpx;
+  font-size: 26rpx;
+  color: @muted;
+}
+.sw {
+  margin-top: 16rpx;
+}
+
+// connector lines (two branches meeting in the middle)
+.wire {
+  position: relative;
+  height: 45rpx;
+}
+.wL,
+.wR {
+  position: absolute;
+  top: 0;
+  height: 36rpx;
+  width: 25%;
+  box-sizing: border-box;
+  border: 0 solid @line;
+  border-bottom-width: 6rpx;
+}
+.wL {
+  left: 25%;
+  border-left-width: 6rpx;
+  border-bottom-left-radius: 20rpx;
+}
+.wR {
+  right: 25%;
+  border-right-width: 6rpx;
+  border-bottom-right-radius: 20rpx;
+}
+.wMid {
+  position: absolute;
+  left: 50%;
+  margin-left: -3rpx;
+  top: 30rpx;
+  bottom: 0;
+  width: 6rpx;
+  background-color: @line;
+}
+// outputs: mirror vertically (stem on top, branches going down)
+.wireOut {
+  transform: scaleY(-1);
+}
+// History legend chips: tap to hide/show a line
+// big touch targets: each series is a pill with its own small switch
+.legend {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 12rpx -6rpx 0;
+}
+.legendItem {
+  display: flex;
+  align-items: center;
+  min-height: 81rpx;
+  padding: 0 26rpx 0 18rpx;
+  margin: 6rpx;
+  border-radius: 999rpx;
+  border: 4rpx solid @line;
+  background-color: @soft;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.legendOff {
+  color: @muted;
+  font-weight: 400;
+}
+.legendSw {
+  position: relative;
+  width: 64rpx;
+  height: 38rpx;
+  border-radius: 19rpx;
+  background-color: @line;
+  margin-right: 14rpx;
+  flex: none;
+}
+.legendKnob {
+  position: absolute;
+  top: 4rpx;
+  left: 4rpx;
+  width: 30rpx;
+  height: 30rpx;
+  border-radius: 15rpx;
+  background-color: #ffffff;
+}
+.legendKnobOn {
+  left: 30rpx;
+}
+
+// History read-out (touch / mouse over the chart)
+.cursor {
+  position: absolute;
+  top: 11.5%; // the plot area of the 680 x 400 picture: 46 from the top, 40 from the bottom
+  bottom: 10%;
+  width: 2rpx;
+  background-color: @muted;
+}
+.tip {
+  position: absolute;
+  top: 13%;
+  padding: 12rpx 16rpx;
+  border-radius: 14rpx;
+  background-color: rgba(20, 20, 22, 0.88);
+  color: #ffffff;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+.tipTime {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4rpx;
+}
+.tipRow {
+  display: flex;
+  align-items: center;
+}
+.tipDot {
+  width: 18rpx;
+  height: 18rpx;
+  border-radius: 4rpx;
+  margin-right: 10rpx;
+}
+.midOn {
+  background-color: @green;
+}
+.midOut {
+  background-color: @orange;
+}
+.pick {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.lineOn {
+  border-color: @green;
+}
+.lineOut {
+  border-color: @orange;
+}
+// a wire with a moving dot (FlowDot in index.tsx) is drawn lighter so the dot stands out
+.lineOn.faded {
+  border-color: fade(@green, 40%);
+}
+.lineOut.faded {
+  border-color: fade(@orange, 40%);
+}
+
+// battery gauge
+.gaugeWrap {
+  position: relative;
+  width: 396rpx;
+  height: 396rpx;
+  margin: 0 auto;
+}
+.gaugeMid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.pct {
+  font-size: 65rpx;
+  font-weight: 700;
+  line-height: 1.05;
+  margin: 4rpx 0 6rpx;
+}
+.pctU {
+  font-size: 32rpx;
+}
+.statusRow {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4rpx;
+}
+
+// settings
+.label {
+  display: block;
+  font-size: 30rpx;
+}
+.hint {
+  display: block;
+  font-size: 24rpx;
+  color: @muted;
+  margin-top: 4rpx;
+}
+.lineHead {
+  display: flex;
+  align-items: center;
+}
+.ico {
+  width: 68rpx;
+  height: 68rpx;
+  border-radius: 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20rpx;
+  flex: none;
+}
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 21rpx;
+  padding-top: 18rpx;
+  border-top: 2rpx solid @line;
+}
+.seg {
+  display: flex;
+  margin: 16rpx -6rpx 0;
+}
+.segBtn {
+  flex: 1;
+  margin: 0 6rpx;
+  padding: 19rpx 0;
+  text-align: center;
+  border-radius: 20rpx;
+  font-size: 24rpx;
+  background-color: @soft;
+}
+.segSel {
+  background-color: @blue;
+  color: #ffffff;
+}
+
+// battery tiles
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 10rpx;
+}
+.tile {
+  width: 48.5%;
+  box-sizing: border-box;
+  background-color: @soft;
+  border-radius: 28rpx;
+  padding: 19rpx;
+  margin-bottom: 14rpx;
+}
+.big {
+  display: block;
+  font-size: 37rpx;
+  font-weight: 600;
+  margin-top: 6rpx;
+}
+.fw {
+  display: block;
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-top: 4rpx;
+}
+// history (same layout as the dashboard's History card)
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 -8rpx 20rpx;
+}
+.pill {
+  flex: 1;
+  margin: 0 8rpx;
+  padding: 15rpx 0;
+  text-align: center;
+  border-radius: 999rpx;
+  font-size: 24rpx;
+  border: 2rpx solid @line;
+  background-color: @card;
+}
+.pill4 {
+  font-size: 26rpx;
+}
+.pillSel {
+  background-color: @blue;
+  border-color: @blue;
+  color: #ffffff;
+}
+.sep {
+  height: 2rpx;
+  background-color: @line;
+  margin: 0 0 20rpx;
+}
+.tile3 {
+  width: 32%;
+  box-sizing: border-box;
+  background-color: @soft;
+  border-radius: 24rpx;
+  padding: 18rpx 20rpx;
+  margin-bottom: 20rpx;
+}
+.chart {
+  // same shape as the 680 x 400 chart picture at any width, so the touch/mouse cursor (placed in % of
+  // this box) lands on the drawn line; a fixed height letterboxed the picture on wide screens
+  width: 100%;
+  height: 0;
+  padding-top: 58.82%;
+  margin: 6rpx 0 12rpx;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 8rpx 0 6rpx;
+}
+
+.infoRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 30rpx;
+}
+.infoLine {
+  margin-top: 24rpx;
+  padding-top: 24rpx;
+  border-top: 2rpx solid @line;
+}
+.okTxt {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: @green;
+}
+.badTxt {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: @red;
+}
+.foot {
+  display: block;
+  text-align: center;
+  font-size: 22rpx;
+  color: @muted;
+  margin-top: 12rpx;
+}
+
+// folded metric picker on the History tab
+.foldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18rpx 22rpx;
+  margin-bottom: 14rpx;
+  border-radius: 20rpx;
+  background-color: @soft;
+}
+.foldTitle {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: @blue;
+}
+
+// Home: status line with Wi-Fi bars and Bluetooth icon
+.statusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8rpx 16rpx;
+}
+.statusIcons {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+// Device tab: folding Wi-Fi / Bluetooth cards
+.foldRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.foldLeft {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+}
+.foldName {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.chev {
+  font-size: 26rpx;
+  color: @muted;
+  margin-left: 4rpx;
+}
+.foldBody {
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid @line;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4rpx;
+  height: 30rpx;
+}
+.bar {
+  width: 8rpx;
+  border-radius: 2rpx;
+  background-color: @line;
+}
+
+// Light tab
+// the light choices may be taller: there is room on that tab
+.lightCard .segBtn {
+  padding: 30rpx 0;
+  font-size: 32rpx;
+}
+.lightCard {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: center;
+  padding-top: 48rpx;
+}
+.lightBulb {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 120rpx;
+  margin: 0 auto 24rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: @soft;
+}
+.lightBulbOn {
+  background-color: @orange;
+}
+.lightState {
+  display: block;
+  font-size: 40rpx;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+// first row of a card: no divider above it
+.lineFirst {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+// Light tab: the four choices stacked, full width
+.segV {
+  flex-direction: column;
+  margin: 24rpx 0 0;
+  .segBtn {
+    margin: 0 0 12rpx;
+    padding: 20rpx 0;
+    font-size: 30rpx;
+  }
+}
+.foldSum {
+  font-size: 28rpx;
+  color: @muted;
+}
+.gapL {
+  margin-left: 14rpx;
+}
+// Device tab signal summary: fixed columns (bars | dBm | quality)
+.sigCols {
+  display: flex;
+  align-items: baseline;
+}
+.sigDbm {
+  width: 130rpx;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sigWord {
+  width: 150rpx;
+  padding-left: 14rpx;
+}

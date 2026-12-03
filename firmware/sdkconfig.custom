@@ -1,0 +1,24 @@
+# Memory settings for the EB3A bridge (Matter + Bluetooth + Tuya TLS on one ESP32-C6); see platformio.ini.
+# Matter over Wi-Fi only: no Thread, and no Matter Bluetooth (pairing over Wi-Fi; Bluetooth is the EB3A's)
+# CONFIG_ENABLE_CHIPOBLE is not set
+# CONFIG_ENABLE_MATTER_OVER_THREAD is not set
+# CONFIG_ESP_MATTER_ENABLE_OPENTHREAD is not set
+# CONFIG_OPENTHREAD_ENABLED is not set
+# TLS: 16 KB receive buffer, 4 KB send buffer (MQTT messages are small)
+CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
+CONFIG_MBEDTLS_SSL_IN_CONTENT_LEN=16384
+CONFIG_MBEDTLS_SSL_OUT_CONTENT_LEN=4096
+# CONFIG_MBEDTLS_SSL_PROTO_DTLS is not set
+# CONFIG_MBEDTLS_SSL_RENEGOTIATION is not set
+# Bluetooth: one connection (the EB3A), fewer buffers
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_BT_NIMBLE_MAX_BONDS=1
+CONFIG_BT_NIMBLE_MAX_CCCDS=4
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=12
+CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=12
+CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=10
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=15
+# Wi-Fi: keep less code in RAM
+# CONFIG_ESP_WIFI_EXTRA_IRAM_OPT is not set
+# CONFIG_ESP_WIFI_SLP_IRAM_OPT is not set
+# with esp_matter 1.6.1 added as a component (platformio.ini custom_component_add)

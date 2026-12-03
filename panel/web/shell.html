@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7">
+<title>EB3A</title>
+<style>
+/* Theme variables the Tuya app provides; light and dark like the Tuya app and the old dashboard. */
+:root{--app-B1:#f4f5f7;--app-B3:#ffffff;--app-B1-N1:#1d1d1f;--app-B1-N3:#6e6e73;--tgl-off:#e2e3e7}
+@media (prefers-color-scheme:dark){:root{--app-B1:#111214;--app-B3:#1c1d20;--app-B1-N1:#f2f2f4;--app-B1-N3:#9a9aa1;--tgl-off:#3a3b40}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--app-B1);color:var(--app-B1-N1);font:16px/1.4 -apple-system,system-ui,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+#root{max-width:480px;margin:0 auto}
+[class*="segBtn"],[class*="pill"],[class*="powerBtn"]{cursor:pointer;user-select:none}
+a[class*="pill"]{color:inherit}
+.tgl{width:51px;height:31px;border-radius:16px;background:var(--tgl-off);position:relative;border:0;cursor:pointer;flex:none;padding:0}
+.tgl::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.tgl.on{background:#378add}.tgl.on::after{left:22px}
+.field{width:100%;font:inherit;font-size:15px;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.25);background:var(--app-B3);color:var(--app-B1-N1)}
+.dropList{position:absolute;left:0;right:58px;top:100%;margin-top:4px;z-index:20;background:var(--app-B3);border:1px solid rgba(128,128,128,.3);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);overflow:hidden;max-height:300px;overflow-y:auto}
+.dropItem{display:flex;align-items:center;padding:12px;font-size:15px;cursor:pointer;border-top:1px solid rgba(128,128,128,.15)}
+.dropItem:first-child{border-top:0}
+.dropItem.sel{color:#378add;font-weight:600}
+.toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>/*__JS__*/</script>
+</body>
+</html>
